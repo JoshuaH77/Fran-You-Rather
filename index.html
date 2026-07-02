@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fran You Rather?</title>
+    <style>
+        :root {
+            --bg-color: #050505;
+            --card-bg: #0d0d0d;
+            --neon-red: #ff0055;
+            --neon-red-glow: rgba(255, 0, 85, 0.6);
+            --text-color: #ffffff;
+            --dim-text: #888888;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 2rem;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated Background Canvas */
+        #bgCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Keep interactive content above background canvas */
+        header, .game-container {
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+
+        /* Cool Glitch / Pulse Animated Title */
+        header h1 {
+            font-size: 2.8rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            color: var(--text-color);
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+            animation: titlePulse 3s ease-in-out infinite alternate;
+        }
+
+        header span {
+            color: var(--neon-red);
+            text-shadow: 0 0 10px var(--neon-red), 0 0 20px var(--neon-red);
+            animation: flicker 4s infinite;
+        }
+
+        .game-container {
+            display: flex;
+            width: 100%;
+            max-width: 1000px;
+            height: 450px;
+            border-radius: 20px;
+            overflow: hidden;
+            background: var(--card-bg);
+            border: 2px solid #222;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+        }
+
+        .option {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            text-align: center;
+            background: #0d0d0d;
+        }
+
+        .option-left {
+            border-right: 1px solid #222;
+        }
+
+        .option-right {
+            border-left: 1px solid #222;
+        }
+
+        /* Hover Glow Effects */
+        .option:hover {
+            background: #121212;
+            z-index: 2;
+            box-shadow: inset 0 0 20px var(--neon-red-glow), 0 0 25px var(--neon-red-glow);
+        }
+
+        .option-left:hover {
+            border-color: var(--neon-red);
+        }
+
+        .option-right:hover {
+            border-color: var(--neon-red);
+        }
+
+        .option:hover .option-text {
+            color: #fff;
+            text-shadow: 0 0 10px var(--neon-red), 0 0 20px var(--neon-red);
+        }
+
+        .option-text {
+            font-size: 1.8rem;
+            font-weight: 700;
+            line-height: 1.4;
+            z-index: 2;
+            pointer-events: none;
+            max-width: 80%;
+            color: #dddddd;
+            transition: all 0.3s ease;
+        }
+
+        .percentage {
+            font-size: 4.5rem;
+            font-weight: 900;
+            margin-top: 1rem;
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 2;
+            pointer-events: none;
+            color: var(--neon-red);
+            text-shadow: 0 0 15px var(--neon-red), 0 0 30px var(--neon-red);
+        }
+
+        .or-circle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #000;
+            color: #fff;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 1.2rem;
+            border: 2px solid var(--neon-red);
+            z-index: 10;
+            box-shadow: 0 0 15px var(--neon-red);
+            transition: all 0.4s ease;
+        }
+
+        /* State after voting */
+        .voted .option {
+            cursor: default;
+            background: #080808;
+            opacity: 0.4;
+            box-shadow: none;
+        }
+
+        .voted .option.chosen {
+            flex: 1.4;
+            opacity: 1;
+            background: #140207;
+            box-shadow: inset 0 0 30px var(--neon-red-glow);
+        }
+
+        .voted .option.chosen .option-text {
+            color: #fff;
+            text-shadow: 0 0 8px var(--neon-red);
+        }
+
+        .voted .percentage {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .voted .or-circle {
+            transform: translate(-50%, -50%) scale(0);
+            opacity: 0;
+        }
+
+        /* Title Animations */
+        @keyframes titlePulse {
+            0% { transform: scale(0.98); text-shadow: 0 0 10px rgba(255, 255, 255, 0.2); }
+            100% { transform: scale(1.02); text-shadow: 0 0 20px rgba(255, 255, 255, 0.5); }
+        }
+
+        @keyframes flicker {
+            0%, 18%, 22%, 25%, 53%, 57%, 100% {
+                text-shadow: 0 0 10px var(--neon-red), 0 0 20px var(--neon-red), 0 0 30px var(--neon-red);
+            }
+            20%, 24%, 55% {        
+                text-shadow: none;
+                color: #330011;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bgCanvas"></canvas>
+
+    <header>
+        <h1>Fran You <span>Rather</span></h1>
+    </header>
+
+    <div>
+        <h1>Francis, I have a message for you. Sleep with one eye open, because the beast has awoken...</h1>
+    </div>
+
+    <div class="game-container" id="gameContainer">
+        <div class="or-circle">OR</div>
+        
+        <div class="option option-left" onclick="handleVote('left')">
+            <div class="option-text" id="textLeft">Loading option A...</div>
+            <div class="percentage" id="percentLeft">50%</div>
+        </div>
+        
+        <div class="option option-right" onclick="handleVote('right')">
+            <div class="option-text" id="textRight">Loading option B...</div>
+            <div class="percentage" id="percentRight">50%</div>
+        </div>
+    </div>
+
+    <div id="questionCount" style="display:none;"></div>
+
+    <script>
+        // Default pool of questions
+        let questions = [
+            { left: "Have 2 Million quid", right: "Mutilate Francis" },
+            { left: "End Francis permanently", right: "Have 5 rupees" },
+            { left: "Torture Francis forever", right: "Have a nice meal" },
+            { left: "Drink water", right: "String Francis's organs" },
+            { left: "Hang Francis", right: "Have a nice holiday" },
+            { left: "Win the lottery", right: "Sell Francis's soul" },
+            { left: "Eat ice cream", right: "Boil Francis's fingers" },
+            { left: "Get a promotion", right: "Feed Francis to piranhas" },
+            { left: "Watch sunset", right: "Crush Francis's ribs" },
+            { left: "Adopt a puppy", right: "Drown Francis in custard" },
+            { left: "Live forever", right: "Skin Francis alive" },
+            { left: "Sleep 12 hours", right: "Impale Francis on a spike" },
+            { left: "Find true love", right: "Lock Francis in a coffin" },
+            { left: "Get free wifi", right: "Remove Francis's kneecaps" },
+            { left: "Breathe fresh air", right: "Microwave Francis's brain" },
+            { left: "Have a cold beer", right: "Saw Francis in half" },
+            { left: "Get a foot massage", right: "Force-feed Francis glass" },
+            { left: "Retire early", right: "Burn Francis alive" },
+            { left: "Pet a cat", right: "Electrocute Francis" },
+            { left: "Read a good book", right: "Dismember Francis slowly" },
+            { left: "Eat chocolate cake", right: "Bury Francis alive" },
+            { left: "Take a hot bath", right: "Gouge Francis's eyes out" },
+            { left: "Get a new car", right: "Chop off Francis's hands" },
+            { left: "Watch a movie", right: "Pour acid on Francis" },
+            { left: "Have a picnic", right: "Starve Francis for weeks" },
+            { left: "Play video games", right: "Break every bone in Francis" },
+            { left: "Get a hug", right: "Drain Francis's blood" },
+            { left: "Eat pizza", right: "Throw Francis off a cliff" },
+            { left: "Take a nap", right: "Run Francis over with a truck" },
+            { left: "Get a pay raise", right: "Suffocate Francis with a pillow" },
+            { left: "Travel the world", right: "Feed Francis to lions" },
+            { left: "Have good health", right: "Staple Francis's eyelids open" },
+            { left: "Listen to music", right: "Cut out Francis's tongue" },
+            { left: "Eat sushi", right: "Nail Francis to a cross" },
+            { left: "Get married", right: "Boil Francis alive" },
+            { left: "Have kids", right: "Rip Francis's nails off" },
+            { left: "Buy a house", right: "Shoot Francis in the knees" },
+            { left: "Go fishing", right: "Skewer Francis on a pole" },
+            { left: "Eat steak", right: "Stab Francis repeatedly" },
+            { left: "Drink coffee", right: "Dunk Francis in lava" },
+            { left: "Get fit", right: "Crush Francis with a boulder" },
+            { left: "Learn guitar", right: "Tear Francis's ears off" },
+            { left: "Write a book", right: "Skin Francis's face off" },
+            { left: "Go hiking", right: "Push Francis into a volcano" },
+            { left: "Eat breakfast", right: "Tie Francis to train tracks" },
+            { left: "Have a party", right: "Drown Francis slowly" },
+            { left: "Get a haircut", right: "Shred Francis's muscles" },
+            { left: "Buy new shoes", right: "Cauterize Francis's wounds" },
+            { left: "Eat dessert", right: "Impale Francis's skull" },
+            { left: "Take a selfie", right: "Disembowel Francis" },
+            { left: "Go swimming", right: "Freeze Francis solid" },
+            { left: "Have a BBQ", right: "Grill Francis's organs" },
+            { left: "Get a tattoo", right: "Tattoo Francis's eyeballs" },
+            { left: "Eat cereal", right: "Blow up Francis" },
+            { left: "Go camping", right: "Leave Francis in the desert" },
+            { left: "Get a dog", right: "Trap Francis in a snake pit" },
+            { left: "Have a shower", right: "Douse Francis in petrol" },
+            { left: "Eat pancakes", right: "Set Francis on fire" },
+            { left: "Go shopping", right: "Waterboard Francis" },
+            { left: "Get a massage", right: "Break Francis's jaw" },
+            { left: "Eat burgers", right: "Splinter Francis's bones" },
+            { left: "Watch comedy", right: "Make Francis eat glass" },
+            { left: "Get a bonus", right: "De-glove Francis's hand" },
+            { left: "Go fishing", right: "Hook Francis's flesh" },
+            { left: "Have a smoothie", right: "Puree Francis's brain" },
+            { left: "Get a tan", right: "Sunburn Francis's skin off" },
+            { left: "Eat popcorn", right: "Pop Francis's joints out" },
+            { left: "Go dancing", right: "Twist Francis's limbs off" },
+            { left: "Get a goldfish", right: "Gut Francis like a fish" },
+            { left: "Have a drink", right: "Poison Francis slowly" },
+            { left: "Get new glasses", right: "Staple Francis's lips shut" },
+            { left: "Eat noodles", right: "Strangle Francis with rope" },
+            { left: "Go to the gym", right: "Crush Francis's testicles" },
+            { left: "Get a promotion", right: "Destroy Francis's lungs" },
+            { left: "Have a laugh", right: "Hammer nails into Francis" },
+            { left: "Eat fruit", right: "Feed Francis to cannibals" },
+            { left: "Go to space", right: "Launch Francis into the sun" },
+            { left: "Get a watch", right: "Shatter Francis's skull" },
+            { left: "Have a coffee", right: "Inject acid into Francis" },
+            { left: "Go on a date", right: "Mutilate Francis's groin" },
+            { left: "Eat sushi", right: "Let sharks eat Francis" },
+            { left: "Get a raise", right: "Rip Francis's spine out" },
+            { left: "Have a beer", right: "Drain Francis's marrow" },
+            { left: "Go to the beach", right: "Bury Francis up to his neck" },
+            { left: "Eat candy", right: "Lobotomize Francis" },
+            { left: "Get a mansion", right: "Sell Francis's body parts" },
+            { left: "Have a nap", right: "Suffocate Francis in sand" },
+            { left: "Go for a run", right: "Hunt Francis for sport" },
+            { left: "Eat toast", right: "Toast Francis's skin" },
+            { left: "Get a pearl necklace", right: "Garrote Francis" },
+            { left: "Have a whiskey", right: "Dislocate Francis's shoulders" },
+            { left: "Go to the cinema", right: "Pierce Francis's lungs" },
+            { left: "Eat cookies", right: "Break Francis's neck" },
+            { left: "Get a helicopter", right: "Drop Francis from 10,000 feet" },
+            { left: "Have a cigar", right: "Burn Francis's face" },
+            { left: "Go kayaking", right: "Drown Francis underwater" },
+            { left: "Eat tacos", right: "Fillet Francis's thighs" },
+            { left: "Get a statue", right: "Turn Francis's bones into glue" },
+            { left: "Have a milkshake", right: "Spike Francis's drink" },
+            { left: "Go stargazing", right: "Crush Francis's feet" },
+            { left: "Eat doughnuts", right: "Stuff Francis's gut with lead" },
+            { left: "Get a medal", right: "Rip Francis's hair out" },
+            { left: "Have a hot tub", right: "Scald Francis to death" },
+            { left: "Go skydiving", right: "Throw Francis from a plane" },
+            { left: "Eat cheesecake", right: "Chew off Francis's fingers" },
+            { left: "Get a crown", right: "Decapitate Francis" },
+            { left: "Have a mojito", right: "Mince Francis's flesh" }
+        ];
+
+        let currentIndex = 0;
+        let hasVoted = false;
+
+        // Initialize game
+        function loadQuestion() {
+            hasVoted = false;
+            const container = document.getElementById('gameContainer');
+            container.classList.remove('voted');
+            
+            // Remove previous chosen dynamic classes
+            document.querySelectorAll('.option').forEach(el => el.classList.remove('chosen'));
+
+            const currentQ = questions[currentIndex];
+            document.getElementById('textLeft').innerText = currentQ.left;
+            document.getElementById('textRight').innerText = currentQ.right;
+            
+            updateCountDisplay();
+        }
+
+        function handleVote(choice) {
+            if (hasVoted) return; // Prevent clicking multiple times
+            hasVoted = true;
+
+            const container = document.getElementById('gameContainer');
+            const leftOpt = document.querySelector('.option-left');
+            const rightOpt = document.querySelector('.option-right');
+
+            if (choice === 'left') {
+                leftOpt.classList.add('chosen');
+            } else {
+                rightOpt.classList.add('chosen');
+            }
+
+            // Generate realistic percentages that add up to 100%
+            const leftPercent = Math.floor(Math.random() * 40) + 30; // Random between 30% and 70%
+            const rightPercent = 100 - leftPercent;
+
+            document.getElementById('percentLeft').innerText = `${leftPercent}%`;
+            document.getElementById('percentRight').innerText = `${rightPercent}%`;
+
+            container.classList.add('voted');
+
+            // Automatically cycle to the next question after 2.5 seconds
+            setTimeout(() => {
+                currentIndex = (currentIndex + 1) % questions.length; // Infinite loop logic
+                loadQuestion();
+            }, 2500);
+        }
+
+        function updateCountDisplay() {
+            const countEl = document.getElementById('questionCount');
+            if(countEl) countEl.innerText = `Questions in loop: ${questions.length}`;
+        }
+
+        // --- NEW: Interactive Particle Canvas Animation Background ---
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let particlesArray = [];
+        const numberOfParticles = 70;
+
+        // Track mouse position to let particles avoid it
+        const mouse = { x: null, y: null, radius: 120 };
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+        window.addEventListener('mouseleave', () => {
+            mouse.x = null;
+            mouse.y = null;
+        });
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            initParticles();
+        });
+        resizeCanvas();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 2 + 1;
+                this.speedX = (Math.random() * 0.4) - 0.2;
+                this.speedY = (Math.random() * -0.5) - 0.1; // Slow upward drift
+                this.alpha = Math.random() * 0.5 + 0.1;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+
+                // Screen looping logic
+                if (this.y < 0) {
+                    this.y = canvas.height;
+                    this.x = Math.random() * canvas.width;
+                }
+                if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
+
+                // Mouse push effect
+                if (mouse.x != null && mouse.y != null) {
+                    let dx = this.x - mouse.x;
+                    let dy = this.y - mouse.y;
+                    let distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance < mouse.radius) {
+                        let force = (mouse.radius - distance) / mouse.radius;
+                        let directionX = dx / distance;
+                        let directionY = dy / distance;
+                        this.x += directionX * force * 3;
+                        this.y += directionY * force * 3;
+                    }
+                }
+            }
+            draw() {
+                ctx.fillStyle = `rgba(255, 0, 85, ${this.alpha})`;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = "#ff0055";
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0; // reset shadow for optimization
+            }
+        }
+
+        function initParticles() {
+            particlesArray = [];
+            for (let i = 0; i < numberOfParticles; i++) {
+                particlesArray.push(new Particle());
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < particlesArray.length; i++) {
+                particlesArray[i].update();
+                particlesArray[i].draw();
+            }
+            requestAnimationFrame(animate);
+        }
+
+        initParticles();
+        animate();
+        // -------------------------------------------------------------
+
+        // Start the game on page load
+        loadQuestion();
+    </script>
+</body>
+</html>
